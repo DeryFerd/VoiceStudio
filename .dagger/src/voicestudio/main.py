@@ -37,15 +37,6 @@ IGNORE = [
     ":memory:.ses",
 ]
 
-# CI checks out shallow, where this test skips its history assertions. With the
-# full history mounted here it runs them and fails on a pinned fingerprint that
-# no longer matches (pre-existing, also fails on a plain local `pytest`).
-# Remove once the .gitleaksignore entry is fixed.
-DESELECT = [
-    "--deselect",
-    "tests/test_gitleaks_allowlist.py::test_gitleaks_ignores_only_commit_pinned_posthog_findings",
-]
-
 Source = Annotated[dagger.Directory, DefaultPath("/"), Ignore(IGNORE)]
 
 
@@ -123,7 +114,7 @@ class Voicestudio:
         )
         out = ""
         for p in paths:
-            args = ["uv", "run", "--no-sync", "pytest", p, "-q", "--tb=short", *DESELECT]
+            args = ["uv", "run", "--no-sync", "pytest", p, "-q", "--tb=short"]
             if p.rstrip("/") == "tests":
                 args += ["-n", "auto"]  # backend/tests stays serial, as in CI
             out += await ctr.with_exec(args).stdout()

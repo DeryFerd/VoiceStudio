@@ -1,0 +1,1 @@
+Dagger's contributor test mirror runs the .gitleaksignore guard again instead of deselecting it — thanks @DeryFerd!
