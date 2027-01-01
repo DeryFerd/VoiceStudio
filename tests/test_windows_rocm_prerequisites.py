@@ -64,6 +64,9 @@ def test_default_windows_prerequisite_auto_install_keeps_preexisting_behavior(mo
     process = Mock(return_value=SimpleNamespace(returncode=0))
     monkeypatch.setattr(urllib.request, "urlretrieve", download)
     monkeypatch.setattr(setup.subprocess, "run", process)
+    monkeypatch.setattr(
+        setup, "_powershell_authenticode", lambda path: ("Valid", "CN=Microsoft Corporation, O=Microsoft Corporation")
+    )
     monkeypatch.setattr(setup.os, "remove", Mock())
     setup.main(["--windows-prerequisites-only"])
     assert download.call_args.args[0] == "https://aka.ms/vs/17/release/vc_redist.x64.exe"

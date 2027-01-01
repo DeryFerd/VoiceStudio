@@ -26,6 +26,7 @@ Cross-platform:
 """
 import os
 import re
+import shutil
 import sys
 import subprocess
 import glob
@@ -120,6 +121,42 @@ def _ensure_rocm_torch():
 
 # ── Windows: VC++ Redistributable ─────────────────────────────────────────
 
+_VCREDIST_SIGNER = "microsoft corporation"
+_POWERSHELL_SIGNATURE_SCRIPT = (
+    "$ErrorActionPreference='Stop';"
+    "$s=Get-AuthenticodeSignature -LiteralPath $env:VS_VCREDIST_INSTALLER;"
+    "[Console]::Out.WriteLine([string]$s.Status);"
+    "[Console]::Out.WriteLine([string]$s.SignerCertificate.Subject)"
+)
+
+
+def _powershell_authenticode(path):
+    """Return ``(status, subject)`` of the file's Authenticode signature.
+
+    The path travels in the environment (never in the script text) so a file
+    name cannot become PowerShell code. Raises OSError when PowerShell is not
+    available or the check itself fails: an unverifiable installer must not run.
+    """
+    executable = shutil.which("powershell.exe") or shutil.which("powershell")
+    if not executable:
+        raise OSError("PowerShell was not found; cannot verify the installer signature")
+    result = subprocess.run(
+        [executable, "-NoProfile", "-NonInteractive", "-Command", _POWERSHELL_SIGNATURE_SCRIPT],
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=60,
+        env={**os.environ, "VS_VCREDIST_INSTALLER": str(path)},
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    if result.returncode != 0:
+        raise OSError(f"PowerShell signature check failed (exit code {result.returncode})")
+    lines = [line.strip() for line in (result.stdout or "").splitlines()]
+    status = lines[0] if lines else ""
+    subject = lines[1] if len(lines) > 1 else ""
+    return status, subject
+
+
 def _ensure_vcredist_windows():
     """Check for and install the VC++ 2015-2022 Redistributable on Windows.
 
@@ -134,6 +171,11 @@ def _ensure_vcredist_windows():
     This function silently downloads and installs the official x64 redist
     package from Microsoft if the runtime DLLs are missing, except opted-in
     Windows ROCm setup, which requires the prerequisite to be installed manually.
+
+    The download goes into a private per-run temporary directory (never a fixed
+    name in the shared temp dir, which another local user could pre-plant or
+    swap while the download is in flight), and the installer only runs when
+    its Authenticode signature is Valid and signed by Microsoft.
     """
     if sys.platform != "win32":
         return
@@ -160,12 +202,23 @@ def _ensure_vcredist_windows():
     import urllib.request
 
     vc_url = "https://aka.ms/vs/17/release/vc_redist.x64.exe"
-    installer = os.path.join(tempfile.gettempdir(), "vc_redist.x64.exe")
+    workdir = tempfile.mkdtemp(prefix="voicestudio-vcredist-")
+    installer = os.path.join(workdir, "vc_redist.x64.exe")
 
     try:
         # Download
         print("  Downloading VC++ Redistributable...")
         urllib.request.urlretrieve(vc_url, installer)
+
+        try:
+            status, subject = _powershell_authenticode(installer)
+        except OSError as exc:
+            raise RuntimeError(f"could not verify the installer signature: {exc}") from exc
+        if status.lower() != "valid" or _VCREDIST_SIGNER not in subject.lower():
+            raise RuntimeError(
+                "VC++ Redistributable download failed signature verification "
+                f"(status={status or 'unknown'}); refusing to run it"
+            )
 
         # Silent install (/install /quiet /norestart)
         print("  Installing silently...")
@@ -190,11 +243,8 @@ def _ensure_vcredist_windows():
         print(f"⚠ VC++ Redistributable: auto-install failed: {e}")
         print("  Manual install: https://aka.ms/vs/17/release/vc_redist.x64.exe")
     finally:
-        # Clean up installer
-        try:
-            os.remove(installer)
-        except OSError:
-            pass
+        # Clean up installer and its private directory
+        shutil.rmtree(workdir, ignore_errors=True)
 
 
 # ── cuDNN 8 compat ────────────────────────────────────────────────────────
