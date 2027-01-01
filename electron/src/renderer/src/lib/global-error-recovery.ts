@@ -1,5 +1,6 @@
 import { isBenignWindowError } from '@shared/utils/foreignErrors';
 import { scrubText } from '@shared/utils/scrub';
+import { delimitedDiagnostic } from '@shared/utils/delimitedDiagnostic';
 import { openRepairAgent } from '@/lib/repair-agent-events';
 import {
   captureDiagnosticException,
@@ -54,15 +55,16 @@ function repair(
   if (!shouldRepair(message, error, filename)) return;
   captureException(error, stage);
   const detail = error instanceof Error ? error.stack || error.message : String(error ?? message);
+  const diagnostic = scrubText(
+    [
+      'UNCAUGHT_RENDERER_ERROR',
+      `Route: ${window.location.hash || '/'}`,
+      message,
+      detail || message,
+    ].join('\n'),
+  );
   openRepairAgent(
-    scrubText(
-      [
-        'UNCAUGHT_RENDERER_ERROR',
-        `Route: ${window.location.hash || '/'}`,
-        message,
-        detail || message,
-      ].join('\n'),
-    ),
+    `Recover this VoiceStudio renderer failure.${delimitedDiagnostic(diagnostic)}`,
     true,
   );
 }

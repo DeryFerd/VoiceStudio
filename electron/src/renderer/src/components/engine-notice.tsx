@@ -11,6 +11,7 @@ import { useModelInstall } from '@/hooks/use-model-install';
 import { InstallProgress } from '@/components/model-install-progress';
 import { apiJson, describeError } from '@/lib/api/client';
 import { openRepairAgent } from '@/lib/repair-agent-events';
+import { delimitedDiagnostic } from '@shared/utils/delimitedDiagnostic';
 import type { EnginesResponse } from '@/lib/api/types';
 import type { ModelCatalogueResponse } from '@/features/settings/model-catalogue-query';
 import { fmtGb } from '@shared/components/settings/models/format';
@@ -89,9 +90,9 @@ export function useEngineSetup(operation = 'tts'): EngineSetup {
   );
 
   const repair = useCallback(
-    (detail: string) => {
+    (instruction: string, detail = '') => {
       openRepairAgent(
-        `ACTION_REQUEST: Restore text-to-speech readiness for operation "${operation}". ${detail}`,
+        `ACTION_REQUEST: Restore text-to-speech readiness for operation "${operation}". ${instruction}${delimitedDiagnostic(detail)}`,
         true,
       );
     },
@@ -130,14 +131,15 @@ export function useEngineSetup(operation = 'tts'): EngineSetup {
             repair('The model installed, but no compatible local TTS engine became available.');
           }
         } catch (error) {
-          repair(`The model installed, but activation failed: ${describeError(error)}`);
+          repair('The model installed, but activation failed.', describeError(error));
         }
       })();
     },
     // A full disk or a gated repository has an exact next step on screen;
     // only an unexplained failure goes to the repair agent.
     onFailed: (view) => {
-      if (!view.problem) repair(view.detail || 'The model installer stopped before completion.');
+      if (!view.problem)
+        repair('The model installer stopped before completion.', view.detail ?? '');
     },
   });
 
@@ -162,7 +164,7 @@ export function useEngineSetup(operation = 'tts'): EngineSetup {
         );
       }
     } catch (error) {
-      if (!isCancelledError(error)) repair(`Automatic model setup failed: ${describeError(error)}`);
+      if (!isCancelledError(error)) repair('Automatic model setup failed.', describeError(error));
     } finally {
       setFixing(false);
     }

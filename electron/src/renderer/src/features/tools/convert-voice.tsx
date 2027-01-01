@@ -16,6 +16,7 @@ import { LanguagePicker } from '@/features/clone/language-picker';
 import { CONVERT_SOURCE_LANGUAGES } from './convert-languages';
 import { PipelineFailure } from '@/components/pipeline-failure';
 import { AgentFixButton } from '@/components/agent-fix-button';
+import { delimitedDiagnostic } from '@shared/utils/delimitedDiagnostic';
 import { ProfileAvatar } from '@/components/profile-avatar';
 import { WaveformPlayer } from '@/components/waveform-player';
 import { SaveAudioButton } from '@/components/save-audio-button';
@@ -410,8 +411,8 @@ export function ConvertVoice() {
                 <AgentFixButton
                   request={
                     keepDelivery
-                      ? `Install CosyVoice 3 so Voice Conversion can keep the speaker's delivery, then keep the current source and target voice available for retry. Conversion reported: ${error}`
-                      : `Restore local ASR readiness for Voice Conversion, then keep the current source and target voice available for retry. Conversion reported: ${error}`
+                      ? `Install CosyVoice 3 so Voice Conversion can keep the speaker's delivery, then keep the current source and target voice available for retry.${delimitedDiagnostic(`Conversion reported: ${error}`)}`
+                      : `Restore local ASR readiness for Voice Conversion, then keep the current source and target voice available for retry.${delimitedDiagnostic(`Conversion reported: ${error}`)}`
                   }
                 />
               </div>

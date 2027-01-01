@@ -13,6 +13,7 @@ import {
   TriangleAlertIcon,
 } from 'lucide-react';
 import { scrubText } from '@shared/utils/scrub';
+import { delimitedDiagnostic } from '@shared/utils/delimitedDiagnostic';
 import { ReportBug } from './report-bug';
 import { Button } from './ui/button';
 import { openRepairAgent } from '@/lib/repair-agent-events';
@@ -84,6 +85,9 @@ export function ErrorRecovery({
   const [copied, setCopied] = useState(false);
   const failure = error instanceof Error ? error : new Error(String(error));
   const report = scrubText([failure.message, failure.stack].filter(Boolean).join('\n'));
+  // The user copies the raw report; the agent receives the same text wrapped as
+  // untrusted diagnostic data, never as part of its instructions.
+  const agentReport = `Recover this VoiceStudio renderer crash.${delimitedDiagnostic(report)}`;
   useEffect(() => {
     if (resetReplayedModuleError(failure.message)) {
       reload();
@@ -102,8 +106,8 @@ export function ErrorRecovery({
       }, 250);
       return () => window.clearTimeout(timer);
     }
-    openRepairAgent(report, true);
-  }, [failure.message, report, reload]);
+    openRepairAgent(agentReport, true);
+  }, [failure.message, agentReport, reload]);
   useEffect(() => {
     if (!copied) return;
     const timer = window.setTimeout(() => setCopied(false), 1500);
@@ -152,7 +156,7 @@ export function ErrorRecovery({
             <RotateCcwIcon />
             {t('errors.tryAgain')}
           </Button>
-          <Button variant="outline" onClick={() => openRepairAgent(report, true)}>
+          <Button variant="outline" onClick={() => openRepairAgent(agentReport, true)}>
             <BotIcon />
             {t('repairAgent.title')}
           </Button>

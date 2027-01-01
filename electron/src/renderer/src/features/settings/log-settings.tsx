@@ -18,6 +18,7 @@ import { getBridge } from '@/components/bridge';
 import { useBackendStatus } from '@/hooks/use-backend-status';
 import { logSeverity, stripLogAnsi, type LogSeverity } from '@/lib/log-format';
 import { openRepairAgent } from '@/lib/repair-agent-events';
+import { delimitedDiagnostic } from '@shared/utils/delimitedDiagnostic';
 import { cn } from '@/lib/utils';
 import { getFrontendLogs, clearFrontendLogs } from '@shared/utils/consoleBuffer';
 import { relaxWhenBackendBusy } from '@/lib/status-polling';
@@ -132,7 +133,11 @@ export function LogSettings() {
             aria-label={t('repairAgent.title')}
             title={t('repairAgent.title')}
             disabled={!problemReport}
-            onClick={() => openRepairAgent(problemReport)}
+            onClick={() =>
+              openRepairAgent(
+                `Investigate the current VoiceStudio backend errors and logs.${delimitedDiagnostic(problemReport)}`,
+              )
+            }
           >
             <BotIcon />
           </Button>

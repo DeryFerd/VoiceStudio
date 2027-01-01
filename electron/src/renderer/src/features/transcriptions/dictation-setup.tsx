@@ -14,6 +14,7 @@ import { useModelInstall } from '@/hooks/use-model-install';
 import { apiJson, describeError } from '@/lib/api/client';
 import { askBeforeDownload } from '@/features/settings/model-license-contract';
 import { fmtBytes } from '@shared/components/settings/models/format';
+import { delimitedDiagnostic } from '@shared/utils/delimitedDiagnostic';
 
 interface DictationModel {
   id: string;
@@ -274,7 +275,7 @@ function DictationModelSetup({
       )}
       {install.view?.stage === 'failed' && !install.view.problem && (
         <AgentFixButton
-          request={`Restore local dictation readiness after the selected model install failed: ${install.view.detail ?? install.view.reason ?? ''}`}
+          request={`Restore local dictation readiness after the selected model install failed.${delimitedDiagnostic(install.view.detail ?? install.view.reason ?? '')}`}
         />
       )}
       {failed && (
@@ -283,7 +284,7 @@ function DictationModelSetup({
             {t('asr_missing.install_failed', { message: failed })}
           </span>
           <AgentFixButton
-            request={`Restore local dictation readiness after the selected model install failed: ${failed}`}
+            request={`Restore local dictation readiness after the selected model install failed.${delimitedDiagnostic(failed)}`}
           />
         </div>
       )}
