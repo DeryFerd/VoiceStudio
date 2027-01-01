@@ -27,6 +27,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import tempfile
 import threading
 import time
 from collections import OrderedDict
@@ -185,16 +186,32 @@ def _persist_locked() -> bool:
     """Rewrite the JSONL mirror from the in-memory ring. Caller holds _lock.
     Never raises — losing persistence must not break the exception handler.
     Returns whether the durable mirror was updated."""
+    tmp: str | None = None
     try:
-        tmp = JOURNAL_PATH + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
+        from core import durable_io  # imported late: this runs inside the exception handler
+
+        # mkstemp: a unique, private (0600) temp file beside the target, so a
+        # second process or a pre-planted name can't land in the rename.
+        target_dir = os.path.dirname(JOURNAL_PATH) or "."
+        fd, tmp = tempfile.mkstemp(prefix=".error_journal.", suffix=".tmp", dir=target_dir)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
             for entry in _entries.values():
                 f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+            f.flush()
+            durable_io.flush_fd(f.fileno())
         os.replace(tmp, JOURNAL_PATH)
+        tmp = None
+        durable_io.flush_dir(target_dir)
         return True
     except Exception:
         logger.warning("Error journal persistence failed; entries remain available in memory")
         return False
+    finally:
+        if tmp is not None:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
 
 
 def _hydrate() -> None:

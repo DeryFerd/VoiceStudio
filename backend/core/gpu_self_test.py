@@ -17,6 +17,7 @@ import json
 import logging
 import os
 import subprocess
+import tempfile
 import sys
 import threading
 from dataclasses import dataclass
@@ -131,13 +132,29 @@ def _remembered_pass(key: str) -> bool:
 
 
 def _remember(key: str, status: str) -> None:
+    tmp: str | None = None
     try:
-        temporary = f"{RESULT_PATH}.{os.getpid()}.tmp"
-        with open(temporary, "w", encoding="utf-8") as f:
+        from core import durable_io
+
+        target_dir = os.path.dirname(RESULT_PATH) or "."
+        # Unique private temp file beside the target, flushed before the rename
+        # so a power loss cannot publish an empty or torn result.
+        fd, tmp = tempfile.mkstemp(prefix=".gpu_self_test.", suffix=".tmp", dir=target_dir)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump({"key": key, "status": status}, f)
-        os.replace(temporary, RESULT_PATH)
+            f.flush()
+            durable_io.flush_fd(f.fileno())
+        os.replace(tmp, RESULT_PATH)
+        tmp = None
+        durable_io.flush_dir(target_dir)
     except OSError:
         logger.debug("could not save the GPU self-test result", exc_info=True)
+    finally:
+        if tmp is not None:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
 
 
 def _run_child() -> Verdict:
